@@ -736,6 +736,9 @@ namespace config {
       qsv::medium,  // preset
       qsv::_auto,  // cavlc
       false,  // slow_hevc
+      1,  // async_depth (H.264)
+      true,  // low_delay_brc (H.264)
+      true,  // vcm (H.264)
     },  // qsv
 
     {
@@ -1702,6 +1705,9 @@ namespace config {
     int_f(vars, "qsv_preset", video.qsv.qsv_preset, qsv::preset_from_view);
     int_f(vars, "qsv_coder", video.qsv.qsv_cavlc, qsv::coder_from_view);
     bool_f(vars, "qsv_slow_hevc", video.qsv.qsv_slow_hevc);
+    int_between_f(vars, "qsv_async_depth", video.qsv.qsv_async_depth, {1, 4});
+    bool_f(vars, "qsv_low_delay_brc", video.qsv.qsv_low_delay_brc);
+    bool_f(vars, "qsv_vcm", video.qsv.qsv_vcm);
 
     std::string quality;
     string_f(vars, "amd_quality", quality);

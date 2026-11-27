@@ -106,6 +106,9 @@ namespace config {
       std::optional<int> qsv_preset;  ///< Intel Quick Sync preset; unset uses the encoder default.
       std::optional<int> qsv_cavlc;  ///< Intel Quick Sync CAVLC selection; unset uses the encoder default.
       bool qsv_slow_hevc;  ///< Whether to enable the slower Intel Quick Sync HEVC path.
+      int qsv_async_depth;  ///< H.264 QSV asynchronous depth.
+      bool qsv_low_delay_brc;  ///< H.264 QSV low-delay rate control.
+      bool qsv_vcm;  ///< H.264 QSV video conferencing mode.
     } qsv;  ///< Intel Quick Sync encoder options.
 
     struct {
