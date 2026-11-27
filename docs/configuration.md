@@ -2938,6 +2938,78 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
 </table>
 
+### qsv_async_depth
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Asynchronous encoding depth (1–4). Higher values may improve throughput but increase latency.
+            @note{This option only applies to H.264 with the quicksync [encoder](#encoder).}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            1
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            qsv_async_depth = 2
+            @endcode</td>
+    </tr>
+</table>
+
+### qsv_low_delay_brc
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Enable low-delay bitrate control. Driver support varies.
+            @note{This option only applies to H.264 with the quicksync [encoder](#encoder).}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            enabled
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            qsv_low_delay_brc = disabled
+            @endcode</td>
+    </tr>
+</table>
+
+### qsv_vcm
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Enable video conferencing rate control. Disabling this changes the encoder rate-control mode.
+            @note{This option only applies to H.264 with the quicksync [encoder](#encoder).}
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            enabled
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            qsv_vcm = disabled
+            @endcode</td>
+    </tr>
+</table>
+
 ## AMD AMF Encoder
 
 ### amd_usage

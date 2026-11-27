@@ -131,7 +131,10 @@
     "options": {
       "qsv_preset": "medium",
       "qsv_coder": "auto",
-      "qsv_slow_hevc": "disabled"
+      "qsv_slow_hevc": "disabled",
+      "qsv_async_depth": "1",
+      "qsv_low_delay_brc": "enabled",
+      "qsv_vcm": "enabled"
     }
   },
   {

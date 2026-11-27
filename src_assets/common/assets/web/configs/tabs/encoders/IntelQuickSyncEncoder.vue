@@ -43,5 +43,26 @@ const config = ref(props.config)
               v-model="config.qsv_slow_hevc"
               default="false"
     ></Checkbox>
+
+    <div class="mb-3">
+      <label for="qsv_async_depth" class="form-label">{{ $t('config.qsv_async_depth') }}</label>
+      <select id="qsv_async_depth" class="form-select" v-model="config.qsv_async_depth">
+        <option v-for="depth in ['1', '2', '3', '4']" :key="depth" :value="depth">{{ depth }}</option>
+      </select>
+      <div class="form-text">{{ $t('config.qsv_async_depth_desc') }}</div>
+    </div>
+
+    <Checkbox class="mb-3"
+              id="qsv_low_delay_brc"
+              locale-prefix="config"
+              v-model="config.qsv_low_delay_brc"
+              default="true"
+    ></Checkbox>
+    <Checkbox class="mb-3"
+              id="qsv_vcm"
+              locale-prefix="config"
+              v-model="config.qsv_vcm"
+              default="true"
+    ></Checkbox>
   </div>
 </template>
