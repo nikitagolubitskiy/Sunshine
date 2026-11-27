@@ -2077,8 +2077,13 @@ namespace video {
     auto &sps = session.sps;
     auto &vps = session.vps;
 
+    static thread_local logging::time_delta_periodic_logger send_time(info, "GVTG_PROFILE avcodec send", 5s);
+    static thread_local logging::time_delta_periodic_logger receive_time(info, "GVTG_PROFILE avcodec receive success", 5s);
+    static thread_local logging::time_delta_periodic_logger receive_empty(info, "GVTG_PROFILE avcodec receive EAGAIN", 5s);
     // send the frame to the encoder
+    send_time.first_point_now();
     auto ret = avcodec_send_frame(ctx.get(), frame);
+    send_time.second_point_now_and_log();
     if (ret < 0) {
       std::array<char, AV_ERROR_MAX_STRING_SIZE> err_str {0};
       BOOST_LOG(error) << "Could not send a frame for encoding: "sv << av_make_error_string(err_str.data(), AV_ERROR_MAX_STRING_SIZE, ret);
@@ -2090,7 +2095,14 @@ namespace video {
       auto packet = std::make_unique<packet_raw_avcodec>();
       auto av_packet = packet.get()->av_packet;
 
+      receive_time.first_point_now();
+      receive_empty.first_point_now();
       ret = avcodec_receive_packet(ctx.get(), av_packet);
+      if (ret >= 0) {
+        receive_time.second_point_now_and_log();
+      } else if (ret == AVERROR(EAGAIN)) {
+        receive_empty.second_point_now_and_log();
+      }
       if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
         return 0;
       } else if (ret < 0) {
@@ -2758,6 +2770,13 @@ namespace video {
       }
     }
 
+    logging::time_delta_periodic_logger image_wait(info, "GVTG_PROFILE image wait success", 5s);
+    logging::time_delta_periodic_logger image_timeout(info, "GVTG_PROFILE image wait timeout", 5s);
+    logging::time_delta_periodic_logger image_age(info, "GVTG_PROFILE frame age before convert", 5s);
+    logging::time_delta_periodic_logger convert_time(info, "GVTG_PROFILE convert CPU wall time", 5s);
+    logging::time_delta_periodic_logger encode_time(info, "GVTG_PROFILE encode total", 5s);
+    logging::time_delta_periodic_logger encode_interval(info, "GVTG_PROFILE encode interval", 5s);
+    bool previous_encode = false;
     while (true) {
       bool requested_idr_frame = false;
 
@@ -2780,14 +2799,26 @@ namespace video {
 
       // Encode at a minimum FPS to avoid image quality issues with static content
       if (!requested_idr_frame || images->peek()) {
+        image_wait.first_point_now();
+        image_timeout.first_point_now();
         if (auto img = images->pop(max_frametime)) {
+          image_wait.second_point_now_and_log();
           frame_timestamp = img->frame_timestamp;
+          if (frame_timestamp) {
+            image_age.first_point(*frame_timestamp);
+            image_age.second_point_now_and_log();
+          }
+          convert_time.first_point_now();
           if (session->convert(*img)) {
             BOOST_LOG(error) << "Could not convert image"sv;
             return;
           }
-        } else if (!images->running()) {
-          break;
+          convert_time.second_point_now_and_log();
+        } else {
+          image_timeout.second_point_now_and_log();
+          if (!images->running()) {
+            break;
+          }
         }
       }
 
@@ -2805,10 +2836,18 @@ namespace video {
         break;
       }
 
+      const auto encode_start = std::chrono::steady_clock::now();
+      if (previous_encode) {
+        encode_interval.second_point_and_log(encode_start);
+      }
+      encode_interval.first_point(encode_start);
+      previous_encode = true;
+      encode_time.first_point_now();
       if (encode(frame_nr++, *session, packets, channel_data, frame_timestamp)) {
         BOOST_LOG(error) << "Could not encode video packet"sv;
         return;
       }
+      encode_time.second_point_now_and_log();
 
       session->request_normal_frame();
 

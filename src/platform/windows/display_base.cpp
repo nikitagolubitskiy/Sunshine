@@ -153,7 +153,18 @@ namespace platf::dxgi {
       return capture_status;
     }
 
+    static thread_local logging::min_max_avg_periodic_logger<double> acquire_ok(info, "GVTG_PROFILE DDX acquire success", "ms", 5s);
+    static thread_local logging::min_max_avg_periodic_logger<double> acquire_timeout(info, "GVTG_PROFILE DDX acquire timeout", "ms", 5s);
+    static thread_local logging::min_max_avg_periodic_logger<unsigned> accumulated(info, "GVTG_PROFILE DDX accumulated frames", "", 5s);
+    const auto acquire_start = std::chrono::steady_clock::now();
     auto status = dup->AcquireNextFrame(timeout.count(), &frame_info, res_p);
+    const auto acquire_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - acquire_start).count();
+    if (status == S_OK) {
+      acquire_ok.collect_and_log(acquire_ms);
+      accumulated.collect_and_log(frame_info.AccumulatedFrames);
+    } else if (status == DXGI_ERROR_WAIT_TIMEOUT) {
+      acquire_timeout.collect_and_log(acquire_ms);
+    }
 
     switch (status) {
       case S_OK:
@@ -261,6 +272,18 @@ namespace platf::dxgi {
     });
 
     sleep_overshoot_logger.reset();
+    logging::time_delta_periodic_logger snapshot_time(info, "GVTG_PROFILE snapshot success", 5s);
+    logging::time_delta_periodic_logger release_time(info, "GVTG_PROFILE release snapshot", 5s);
+    logging::time_delta_periodic_logger capture_interval(info, "GVTG_PROFILE capture interval", 5s);
+    bool previous_capture = false;
+    auto measured_snapshot = [&](std::chrono::milliseconds timeout, std::shared_ptr<img_t> &image) {
+      snapshot_time.first_point_now();
+      auto result = snapshot(pull_free_image_cb, image, timeout, *cursor);
+      if (result == capture_e::ok && image) {
+        snapshot_time.second_point_now_and_log();
+      }
+      return result;
+    };
 
     while (true) {
       // This will return false if the HDR state changes or for any number of other
@@ -292,7 +315,7 @@ namespace platf::dxgi {
           sleep_overshoot_logger.first_point(sleep_target);
           sleep_overshoot_logger.second_point_now_and_log();
 
-          status = snapshot(pull_free_image_cb, img_out, 0ms, *cursor);
+          status = measured_snapshot(0ms, img_out);
 
           if (status == capture_e::ok && img_out) {
             frame_pacing_group_frames += 1;
@@ -305,7 +328,7 @@ namespace platf::dxgi {
 
       // Start new frame pacing group if necessary, snapshot() is called with non-zero timeout
       if (status == capture_e::timeout || (status == capture_e::ok && !frame_pacing_group_start)) {
-        status = snapshot(pull_free_image_cb, img_out, 200ms, *cursor);
+        status = measured_snapshot(200ms, img_out);
 
         if (status == capture_e::ok && img_out) {
           frame_pacing_group_start = img_out->frame_timestamp;
@@ -349,6 +372,14 @@ namespace platf::dxgi {
           }
           break;
         case platf::capture_e::ok:
+          if (img_out) {
+            const auto now = std::chrono::steady_clock::now();
+            if (previous_capture) {
+              capture_interval.second_point_and_log(now);
+            }
+            capture_interval.first_point(now);
+            previous_capture = true;
+          }
           if (!push_captured_image_cb(std::move(img_out), true)) {
             return capture_e::ok;
           }
@@ -358,7 +389,9 @@ namespace platf::dxgi {
           return status;
       }
 
+      release_time.first_point_now();
       status = release_snapshot();
+      release_time.second_point_now_and_log();
       if (status != platf::capture_e::ok) {
         return status;
       }

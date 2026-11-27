@@ -511,7 +511,10 @@ namespace platf::dxgi {
         }
 
         // Acquire encoder mutex to synchronize with capture code
+        static thread_local logging::time_delta_periodic_logger mutex_wait(info, "GVTG_PROFILE encoder texture mutex", 5s);
+        mutex_wait.first_point_now();
         auto status = img_ctx.encoder_mutex->AcquireSync(0, INFINITE);
+        mutex_wait.second_point_now_and_log();
         if (status != S_OK) {
           BOOST_LOG(error) << "Failed to acquire encoder mutex [0x"sv << util::hex(status).to_string_view() << ']';
           return -1;
